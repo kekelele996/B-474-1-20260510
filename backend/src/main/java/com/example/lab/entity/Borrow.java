@@ -36,4 +36,7 @@ public class Borrow {
     @ManyToOne
     @JoinColumn(name = "approver_id")
     private User approver;
+
+    @Transient
+    private Boolean overdue;
 }
