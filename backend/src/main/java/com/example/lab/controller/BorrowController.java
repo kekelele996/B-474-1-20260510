@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/borrows")
@@ -21,6 +22,16 @@ public class BorrowController {
         return borrowService.findAll();
     }
 
+    @GetMapping("/overdue/stats")
+    public Map<String, Object> getOverdueStats() {
+        return borrowService.getOverdueStats();
+    }
+
+    @GetMapping("/overdue")
+    public List<Borrow> getOverdueList() {
+        return borrowService.findOverdue();
+    }
+
     @PostMapping
     public Borrow apply(@RequestBody Borrow borrow) {
         return borrowService.apply(borrow);
@@ -30,7 +41,7 @@ public class BorrowController {
     public Borrow approve(@PathVariable Long id, @RequestParam Long approverId) {
         return borrowService.approve(id, approverId);
     }
-    
+
     @PutMapping("/{id}/reject")
     public Borrow reject(@PathVariable Long id) {
         return borrowService.reject(id);
