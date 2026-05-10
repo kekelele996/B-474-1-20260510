@@ -1,0 +1,2 @@
+-- Database initialization
+-- Tables are created by Spring Boot (Hibernate)
