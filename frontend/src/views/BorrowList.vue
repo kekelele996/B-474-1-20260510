@@ -1,10 +1,23 @@
 <template>
   <div>
-    <div class="header-actions" v-if="isTeacher">
-      <el-button type="primary" @click="showApplyDialog">申请借用</el-button>
+    <div class="header-actions">
+      <div class="header-left">
+        <el-button v-if="isTeacher" type="primary" @click="showApplyDialog">申请借用</el-button>
+        <el-select
+          v-model="overdueFilter"
+          placeholder="逾期筛选"
+          clearable
+          style="width: 140px; margin-left: 12px"
+          @change="applyFilter"
+        >
+          <el-option label="全部" value="" />
+          <el-option label="逾期未还" value="overdue" />
+          <el-option label="未逾期" value="normal" />
+        </el-select>
+      </div>
     </div>
 
-    <el-table :data="borrows" style="width: 100%">
+    <el-table :data="filteredBorrows" style="width: 100%" :row-class-name="rowClassName">
       <el-table-column prop="id" label="ID" width="60" />
       <el-table-column prop="equipment.name" label="设备" />
       <el-table-column prop="applicant.name" label="申请人" />
@@ -13,6 +26,7 @@
       <el-table-column prop="status" label="状态">
         <template #default="scope">
           <el-tag :type="getStatusType(scope.row.status)">{{ getStatusText(scope.row.status) }}</el-tag>
+          <el-tag v-if="scope.row.overdue" type="danger" style="margin-left: 6px" effect="dark">逾期</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="250">
@@ -35,11 +49,11 @@
       <el-form :model="form" label-width="100px">
         <el-form-item label="设备">
           <el-select v-model="form.equipmentId" placeholder="选择设备" filterable>
-            <el-option 
-              v-for="eq in equipments" 
-              :key="eq.id" 
-              :label="`${eq.name} (${eq.code})`" 
-              :value="eq.id" 
+            <el-option
+              v-for="eq in equipments"
+              :key="eq.id"
+              :label="`${eq.name} (${eq.code})`"
+              :value="eq.id"
               :disabled="eq.status !== 'NORMAL'"
             />
           </el-select>
@@ -81,6 +95,19 @@ const equipments = ref([])
 const dialogVisible = ref(false)
 const form = ref({})
 const dateRange = ref([])
+const overdueFilter = ref('')
+
+const filteredBorrows = computed(() => {
+  if (overdueFilter.value === 'overdue') {
+    return borrows.value.filter(b => b.overdue)
+  }
+  if (overdueFilter.value === 'normal') {
+    return borrows.value.filter(b => !b.overdue)
+  }
+  return borrows.value
+})
+
+const applyFilter = () => {}
 
 const fetchBorrows = async () => {
   const params = {}
@@ -102,7 +129,7 @@ const handleSubmit = async () => {
     ElMessage.error('请填写完整信息')
     return
   }
-  
+
   const payload = {
     equipment: { id: form.value.equipmentId },
     applicant: { id: userStore.user.id },
@@ -152,6 +179,10 @@ const handleCancel = (row) => {
   })
 }
 
+const rowClassName = ({ row }) => {
+  return row.overdue ? 'overdue-row' : ''
+}
+
 const getStatusType = (status) => {
   if (status === 'APPROVED') return 'success'
   if (status === 'PENDING') return 'warning'
@@ -173,5 +204,17 @@ onMounted(fetchBorrows)
 <style scoped>
 .header-actions {
   margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+}
+</style>
+
+<style>
+.el-table .overdue-row {
+  background-color: #fef0f0 !important;
 }
 </style>
