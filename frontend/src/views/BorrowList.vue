@@ -1,18 +1,51 @@
 <template>
   <div>
-    <div class="header-actions" v-if="isTeacher">
-      <el-button type="primary" @click="showApplyDialog">申请借用</el-button>
+    <div class="header-actions">
+      <el-form :inline="true" size="small">
+        <el-form-item label="状态筛选">
+          <el-select v-model="filters.status" placeholder="全部状态" clearable @change="fetchBorrows">
+            <el-option label="待审批" value="PENDING" />
+            <el-option label="已批准" value="APPROVED" />
+            <el-option label="已归还" value="RETURNED" />
+            <el-option label="已拒绝" value="REJECTED" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="逾期筛选">
+          <el-select v-model="filters.overdue" placeholder="全部" clearable @change="fetchBorrows">
+            <el-option label="已逾期" :value="true" />
+            <el-option label="未逾期" :value="false" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="isTeacher">
+          <el-button type="primary" @click="showApplyDialog">申请借用</el-button>
+        </el-form-item>
+      </el-form>
     </div>
 
-    <el-table :data="borrows" style="width: 100%">
+    <el-table :data="borrows" style="width: 100%" :row-class-name="tableRowClassName">
       <el-table-column prop="id" label="ID" width="60" />
       <el-table-column prop="equipment.name" label="设备" />
       <el-table-column prop="applicant.name" label="申请人" />
       <el-table-column prop="startTime" label="开始时间" width="160" />
       <el-table-column prop="endTime" label="结束时间" width="160" />
-      <el-table-column prop="status" label="状态">
+      <el-table-column label="状态" width="140">
         <template #default="scope">
-          <el-tag :type="getStatusType(scope.row.status)">{{ getStatusText(scope.row.status) }}</el-tag>
+          <div>
+            <el-tag :type="getStatusType(scope.row.status)">{{ getStatusText(scope.row.status) }}</el-tag>
+            <el-tag v-if="scope.row.overdue" type="danger" size="small" style="margin-left: 5px;">逾期</el-tag>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column prop="approver.name" label="审批人" width="100">
+        <template #default="scope">
+          <span v-if="scope.row.approver">{{ scope.row.approver.name }}</span>
+          <span v-else style="color: #999;">-</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="approveDate" label="审批时间" width="160">
+        <template #default="scope">
+          <span v-if="scope.row.approveDate">{{ scope.row.approveDate }}</span>
+          <span v-else style="color: #999;">-</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="250">
@@ -25,7 +58,9 @@
             <el-button type="warning" size="small" @click="handleCancel(scope.row)">取消</el-button>
           </div>
           <div v-if="scope.row.status === 'APPROVED' && (isAdmin || isTeacher)">
-            <el-button type="primary" size="small" @click="handleReturn(scope.row)">归还</el-button>
+            <el-button :type="scope.row.overdue ? 'danger' : 'primary'" size="small" @click="handleReturn(scope.row)">
+              {{ scope.row.overdue ? '逾期归还' : '归还' }}
+            </el-button>
           </div>
         </template>
       </el-table-column>
@@ -82,12 +117,30 @@ const dialogVisible = ref(false)
 const form = ref({})
 const dateRange = ref([])
 
+const filters = ref({
+  status: null,
+  overdue: null
+})
+
 const fetchBorrows = async () => {
   const params = {}
   if (isTeacher.value) {
     params.userId = userStore.user.id
   }
+  if (filters.value.status) {
+    params.status = filters.value.status
+  }
+  if (filters.value.overdue !== null && filters.value.overdue !== undefined) {
+    params.overdue = filters.value.overdue
+  }
   borrows.value = await request.get('/borrows', { params })
+}
+
+const tableRowClassName = ({ row }) => {
+  if (row.overdue) {
+    return 'overdue-row'
+  }
+  return ''
 }
 
 const showApplyDialog = async () => {
@@ -129,7 +182,7 @@ const handleApprove = async (row) => {
 }
 
 const handleReject = async (row) => {
-  await request.put(`/borrows/${row.id}/reject`)
+  await request.put(`/borrows/${row.id}/reject?approverId=${userStore.user.id}`)
   fetchBorrows()
   ElMessage.success('已拒绝')
 }
@@ -173,5 +226,13 @@ onMounted(fetchBorrows)
 <style scoped>
 .header-actions {
   margin-bottom: 20px;
+}
+
+:deep(.overdue-row) {
+  background-color: #fef0f0 !important;
+}
+
+:deep(.overdue-row:hover) {
+  background-color: #fde2e2 !important;
 }
 </style>

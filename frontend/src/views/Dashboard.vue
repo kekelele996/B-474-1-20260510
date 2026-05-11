@@ -1,36 +1,63 @@
 <template>
   <div>
     <el-row :gutter="20">
-      <el-col :span="8">
+      <el-col :span="6">
         <el-card shadow="hover">
           <template #header>设备总数</template>
           <div class="stat-value">{{ stats.equipmentCount }}</div>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :span="6">
         <el-card shadow="hover">
           <template #header>当前借用</template>
           <div class="stat-value">{{ stats.borrowCount }}</div>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :span="6">
         <el-card shadow="hover">
           <template #header>待维修</template>
           <div class="stat-value">{{ stats.repairCount }}</div>
         </el-card>
       </el-col>
+      <el-col :span="6">
+        <el-card shadow="hover" class="overdue-card">
+          <template #header>逾期未还</template>
+          <div class="stat-value overdue-value">{{ stats.overdue }}</div>
+        </el-card>
+      </el-col>
     </el-row>
 
     <el-card style="margin-top: 20px;">
-      <template #header>提醒</template>
+      <template #header>逾期提醒</template>
       <el-alert
         v-if="stats.overdue > 0"
-        :title="`${stats.overdue} 台设备即将超期或已超期！`"
+        :title="`有 ${stats.overdue} 台设备已逾期未还，请及时处理！`"
         type="error"
         show-icon
         :closable="false"
       />
-      <div v-else>暂无提醒。</div>
+      <div v-else>
+        <el-alert
+          title="当前没有逾期设备"
+          type="success"
+          show-icon
+          :closable="false"
+        />
+      </div>
+      
+      <div v-if="overdueList.length > 0" style="margin-top: 20px;">
+        <h4>逾期设备列表：</h4>
+        <el-table :data="overdueList" size="small">
+          <el-table-column prop="equipment.name" label="设备名称" />
+          <el-table-column prop="applicant.name" label="借用人" />
+          <el-table-column prop="endTime" label="应归还时间" width="160" />
+          <el-table-column label="逾期状态">
+            <template #default>
+              <el-tag type="danger" size="small">已逾期</el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </el-card>
   </div>
 </template>
@@ -46,23 +73,20 @@ const stats = ref({
   overdue: 0
 })
 
+const overdueList = ref([])
+
 onMounted(async () => {
-  // Mocking stats for now or we can implement an endpoint.
-  // Ideally, call /api/stats
-  // For prototype, I will just count from list endpoints if I want to be accurate, 
-  // or I can just mock it since backend endpoint for stats wasn't explicitly created in previous step.
-  // I will quickly fetch lists to count.
-  
   try {
     const equips = await request.get('/equipments')
     stats.value.equipmentCount = equips.length
     
-    const borrows = await request.get('/borrows')
-    stats.value.borrowCount = borrows.filter(b => b.status === 'APPROVED').length
+    const borrowStats = await request.get('/borrows/stats')
+    stats.value.borrowCount = borrowStats.borrowCount || 0
+    stats.value.overdue = borrowStats.overdueCount || 0
     
-    // Simple overdue check locally
-    const now = new Date()
-    stats.value.overdue = borrows.filter(b => b.status === 'APPROVED' && new Date(b.endTime) < now).length
+    if (stats.value.overdue > 0) {
+      overdueList.value = await request.get('/borrows/overdue')
+    }
 
     const repairs = await request.get('/repairs')
     stats.value.repairCount = repairs.filter(r => r.status !== 'FINISHED').length
@@ -78,5 +102,22 @@ onMounted(async () => {
   font-weight: bold;
   text-align: center;
   color: #409EFF;
+}
+
+.overdue-card .stat-value {
+  color: #F56C6C;
+}
+
+.overdue-value {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
 }
 </style>
