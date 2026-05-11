@@ -31,9 +31,12 @@ public class Borrow {
     private LocalDateTime endTime;
 
     private String purpose;
-    private String status; // PENDING, APPROVED, RETURNED, REJECTED
+    private String status;
 
     @ManyToOne
     @JoinColumn(name = "approver_id")
     private User approver;
+
+    @Transient
+    private Boolean overdue;
 }
