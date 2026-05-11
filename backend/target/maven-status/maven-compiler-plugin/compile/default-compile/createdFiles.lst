@@ -1,0 +1,5 @@
+com/example/lab/entity/Equipment.class
+com/example/lab/dto/LoginRequest.class
+com/example/lab/repository/UserRepository.class
+com/example/lab/entity/User.class
+com/example/lab/entity/Lab.class

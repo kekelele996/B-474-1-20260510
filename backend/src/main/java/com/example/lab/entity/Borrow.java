@@ -36,4 +36,14 @@ public class Borrow {
     @ManyToOne
     @JoinColumn(name = "approver_id")
     private User approver;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime approveDate;
+    
+    @Transient
+    private Boolean overdue;
+    
+    public Boolean getOverdue() {
+        return "APPROVED".equals(status) && endTime != null && endTime.isBefore(LocalDateTime.now());
+    }
 }
